@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#22674d"><meta name="description" content="An endless pixel-art duck maze adventure.">
+<link rel="manifest" href="./manifest.json"><link rel="icon" href="./icon.svg" type="image/svg+xml">
+<title>Duck's Pond Escape</title>
+<style>
+:root{color-scheme:light;--ink:#254a3a;--green:#286c4f}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(#d9f2e7,#edf5d7);font-family:system-ui,sans-serif;color:var(--ink)}
+.site{width:min(920px,calc(100% - 16px));margin:auto;padding:18px 0 28px}header{text-align:center;margin-bottom:14px}h1{font-size:clamp(25px,5vw,40px);margin:0;color:#245b41}.sub{font-size:13px;color:#52745c;margin:5px}
+.card{background:#fffdf3;border:3px solid #477a52;border-radius:16px;padding:11px;box-shadow:0 6px #9dc58c}
+.hud{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:9px;font-size:12px;font-weight:800}.pill{background:#edf4d9;border:1px solid #bdcf9e;padding:6px 8px;border-radius:8px}
+.stage{position:relative;border:3px solid #427c4b;border-radius:10px;overflow:hidden;background:#56b8ce}
+canvas{width:100%;height:auto;display:block;aspect-ratio:480/320;image-rendering:pixelated;touch-action:none;outline:none}
+.custom{position:absolute;top:7px;left:7px;z-index:5}.toggle{background:#fff0bc;color:#51442b;border:2px solid #9a7543;padding:7px 9px;font-size:11px;font-weight:900;border-radius:7px;box-shadow:2px 2px #765a35}
+.panel{background:#fff6dc;color:#443d2b;border:2px solid #967344;padding:10px;border-radius:9px;width:min(260px,75vw);max-height:270px;overflow:auto;margin-top:6px;box-shadow:3px 3px #654e34}.panel[hidden]{display:none}
+.opthead{font-size:11px;font-weight:900;margin:9px 0 5px}.options,.controls,.savebuttons{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center}
+.opt,.savebuttons button{border:1px solid #a99b70;border-radius:5px;padding:6px 7px;background:#fff0cd;color:#4b422d;font-size:10px}.opt.selected{outline:2px solid #51975b;background:#d6efbc}.opt:disabled{opacity:.48}
+.controls{margin:12px 0 7px}.move{min-width:45px;height:42px;background:#dcf0bd;border:2px solid #61905a;border-radius:8px;color:#31583b;font-size:14px;font-weight:900;box-shadow:0 3px #8cae70;touch-action:none}.move:active{transform:translateY(2px)}.action{background:#ffe1a0;border-color:#ae8240;color:#60451e;padding:0 12px}
+.hint{text-align:center;font-size:12px;color:#58715d;line-height:1.5}.info{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:10px}.info span{background:#f1f5df;border:1px solid #d4dfbb;border-radius:8px;padding:7px 9px;font-size:11px}
+.savebuttons{justify-content:flex-start}.savebuttons button{background:#f2edda}.reset{margin-top:8px;background:#f7ded2;border:1px solid #c99c88;border-radius:6px;padding:5px 8px;font-size:10px;color:#633c30}
+footer{text-align:center;font-size:11px;color:#69806a;margin-top:16px;line-height:1.5}
+@media(max-width:520px){.site{padding-top:10px}.card{padding:7px}.move{min-width:42px;width:42px}.controls{gap:5px}.pill{font-size:11px;padding:5px 6px}}
+</style>
+</head>
+<body>
+<main class="site">
+<header><h1>🦆 Duck's Pond Escape</h1><p class="sub">An endless pixel-art maze adventure. How far can your duck go?</p></header>
+<section class="card">
+<div class="hud"><span class="pill">🌿 INFINITE POND MAZE</span><span class="pill" id="level">Maze 1</span><span class="pill" id="streak">🔥 Streak: 0</span><span class="pill" id="charges">💥 3/3</span></div>
+<div class="stage">
+<canvas id="game" width="480" height="320" tabindex="0" aria-label="Duck maze game. WASD moves, E thrusts, P pauses."></canvas>
+<div class="custom"><button class="toggle" id="toggle" type="button">🎨 CUSTOMIZE ▾</button>
+<div class="panel" id="panel" hidden><b style="font-size:13px">DUCK CUSTOMIZATION</b><p id="unlocks" style="font-size:10px;margin:5px 0">Finish mazes to unlock cosmetics!</p><div id="options"></div>
+<div class="opthead">SAVE MANAGEMENT</div><div class="savebuttons"><button id="export" type="button">⬇ Export backup</button><button id="import" type="button">⬆ Import backup</button></div><input type="file" id="save-file" accept=".json,application/json" hidden><p id="save-status" style="font-size:10px;margin:7px 0 0">Autosave ready.</p><button class="reset" id="reset" type="button">Reset all progress</button></div></div>
+</div>
+<div class="controls"><span style="font-size:11px;color:#67806a;font-weight:800">MOVE</span><button class="move" data-dir="a">A ◀</button><button class="move" data-dir="w">W ▲</button><button class="move" data-dir="s">S ▼</button><button class="move" data-dir="d">D ▶</button><button class="move action" id="thrust" type="button">E 💥 THRUST</button></div>
+<div class="hint">WASD / arrow keys to move · E to thrust through a stone · P to pause<br>Find the glowing exit. You get three thrusts in each maze.</div>
+<div class="info"><span>🪨 Gray stones are destructible.</span><span>🌳 Green hedges cannot be broken.</span><span id="autosave">💾 Autosave enabled</span></div>
+</section>
+<footer>Progress saves in this browser. Export a backup before clearing browser data or switching devices.<br>The game does not send your progress to a server.</footer>
+</main>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),canvas=$('game'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+const W=480,H=320,T=16,SAVE='duck_pond_escape_v1';
+const skins=[
+{id:'yellow',name:'Classic Yellow',at:0,c:'#ffcd46',s:'#e4a32d',l:'#ffeb91'},
+{id:'white',name:'Snow Duck',at:2,c:'#f3efdc',s:'#c9c4ac',l:'#fff'},
+{id:'pink',name:'Strawberry',at:5,c:'#ff9eb9',s:'#dc7192',l:'#ffcede'},
+{id:'blue',name:'Ocean',at:10,c:'#7cc9eb',s:'#488eb9',l:'#c1efff'},
+{id:'green',name:'Frog Duck',at:20,c:'#a6d779',s:'#699e4b',l:'#d4f0a0'},
+{id:'purple',name:'Galaxy',at:40,c:'#b99ae9',s:'#8161bd',l:'#e5d7ff'},
+{id:'red',name:'Cherry',at:75,c:'#ee7171',s:'#ad414b',l:'#ffc0a7'},
+{id:'teal',name:'Lagoon',at:100,c:'#61d2c2',s:'#36988a',l:'#b5f8e6'},
+{id:'gold',name:'Royal Gold',at:250,c:'#e6b847',s:'#ad742e',l:'#fff0a4'},
+{id:'rainbow',name:'Prism',at:500,c:'#d68bdb',s:'#8b61b9',l:'#fff1b5'},
+{id:'cosmic',name:'Cosmic',at:1000,c:'#7e83ce',s:'#464a91',l:'#d1d3ff'}];
+const hats=[{id:'none',name:'No hat',at:0},{id:'cap',name:'Cap 🧢',at:2},{id:'flower',name:'Flower 🌸',at:5},{id:'crown',name:'Crown 👑',at:10},{id:'wizard',name:'Wizard 🧙',at:25},{id:'halo',name:'Halo 😇',at:50},{id:'explorer',name:'Explorer ⛑️',at:75}];
+const trails=[{id:'none',name:'None',at:0},{id:'bubbles',name:'Bubbles 🫧',at:3},{id:'stars',name:'Stars ⭐',at:10},{id:'rainbow',name:'Rainbow 🌈',at:100},{id:'fire',name:'Fire 🔥',at:250},{id:'cosmic',name:'Cosmic ✨',at:1000}];
+let level=1,streak=0,seed=1,cols=21,rows=13,maze=new Uint8Array(0),goal={x:1,y:1};
+let player={x:24,y:24,dir:'right',walk:0,moving:false},phase='title',skin='yellow',hat='none',trail='none';
+let charges=3,thrust=null,camera={x:0,y:0},keys=Object.create(null),elapsed=0,last=0,saveClock=0;
+let destroyed=[],debris=[],particles=[],newUnlocks=0,rng=1;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function rand(){rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng/4294967296}
+function cell(x,y){return x<0||y<0||x>=cols||y>=rows?1:maze[y*cols+x]}
+function setCell(x,y,v){maze[y*cols+x]=v}
+function hud(){$('level').textContent='Maze '+level;$('streak').textContent='🔥 Streak: '+streak;$('charges').textContent='💥 '+charges+'/3'}
+function saveStatus(s){$('save-status').textContent=s}
+function cosmetics(){
+ const box=$('options');box.innerHTML='';
+ function group(title,list,equipped,type){
+  let h=document.createElement('div');h.className='opthead';h.textContent=title;box.appendChild(h);
+  let row=document.createElement('div');row.className='options';
+  list.forEach(o=>{let b=document.createElement('button');b.type='button';b.className='opt'+(o.id===equipped?' selected':'');b.dataset.type=type;b.dataset.value=o.id;b.disabled=streak<o.at;b.textContent=o.name+(b.disabled?' 🔒 '+o.at:'');row.appendChild(b)});box.appendChild(row);
+ }
+ group('DUCK COLORS',skins,skin,'skin');group('HATS',hats,hat,'hat');group('TRAILS',trails,trail,'trail');
+ $('unlocks').textContent='Streak '+streak+' · '+[...skins,...hats,...trails].filter(x=>x.at<=streak).length+' cosmetics unlocked. Rewards through Maze 1000.';
+}
+$('options').addEventListener('click',e=>{let b=e.target.closest('button[data-type]');if(!b||b.disabled)return;if(b.dataset.type==='skin')skin=b.dataset.value;if(b.dataset.type==='hat')hat=b.dataset.value;if(b.dataset.type==='trail')trail=b.dataset.value;cosmetics();save()});
+$('toggle').addEventListener('click',()=>{$('panel').hidden=!$('panel').hidden;$('toggle').textContent=$('panel').hidden?'🎨 CUSTOMIZE ▾':'🎨 CUSTOMIZE ▴'});
+function generate(){
+ cols=Math.min(61,21+2*(level-1));rows=Math.min(41,13+2*(level-1));maze=new Uint8Array(cols*rows);maze.fill(1);rng=seed>>>0||1;
+ let stack=[cols+1];setCell(1,1,0);
+ while(stack.length){let i=stack[stack.length-1],x=i%cols,y=Math.floor(i/cols),opts=[];
+ for(let [dx,dy] of [[0,-2],[2,0],[0,2],[-2,0]]){let nx=x+dx,ny=y+dy;if(nx>0&&ny>0&&nx<cols-1&&ny<rows-1&&cell(nx,ny)===1)opts.push([dx,dy])}
+ if(!opts.length){stack.pop();continue}let [dx,dy]=opts[Math.floor(rand()*opts.length)];setCell(x+dx/2,y+dy/2,0);setCell(x+dx,y+dy,0);stack.push((y+dy)*cols+x+dx)}
+ let dist=new Int32Array(cols*rows);dist.fill(-1);let q=[cols+1],head=0,far=cols+1;dist[cols+1]=0;
+ while(head<q.length){let i=q[head++],x=i%cols,y=Math.floor(i/cols);if(dist[i]>dist[far])far=i;
+ for(let [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]){let nx=x+dx,ny=y+dy,ni=ny*cols+nx;if(nx>=0&&ny>=0&&nx<cols&&ny<rows&&cell(nx,ny)===0&&dist[ni]<0){dist[ni]=dist[i]+1;q.push(ni)}}}
+ goal={x:far%cols,y:Math.floor(far/cols)};
+ let density=Math.min(.16,.065+level*.0001);for(let y=1;y<rows-1;y++)for(let x=1;x<cols-1;x++)if(cell(x,y)===1&&rand()<density)setCell(x,y,2);
+ for(let i of destroyed)if(Number.isInteger(i)&&i>=0&&i<maze.length&&maze[i]===2)maze[i]=0;
+ player={x:24,y:24,dir:'right',walk:0,moving:false};camera={x:0,y:0};charges=3;thrust=null;debris=[];particles=[];hud();
+}
+function blocked(x,y){let r=4;return [[-r,-r],[r,-r],[-r,r],[r,r]].some(([dx,dy])=>cell(Math.floor((x+dx)/T),Math.floor((y+dy)/T))!==0)}
+function move(dx,dy,dt){player.moving=false;if(!dx&&!dy)return;let ox=player.x,oy=player.y;if(dx<0)player.dir='left';else if(dx>0)player.dir='right';else if(dy<0)player.dir='up';else if(dy>0)player.dir='down';let d=94*dt;if(!blocked(player.x+dx*d,player.y))player.x+=dx*d;if(!blocked(player.x,player.y+dy*d))player.y+=dy*d;if(Math.hypot(player.x-ox,player.y-oy)>.01){player.moving=true;player.walk+=dt*13}}
+function front(){let v={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[player.dir];return{x:Math.floor(player.x/T)+v[0],y:Math.floor(player.y/T)+v[1],dx:v[0],dy:v[1]}}
+function thrustNow(){if(phase!=='playing'||thrust||charges<=0)return;let f=front(),rock=cell(f.x,f.y)===2;if(rock){let i=f.y*cols+f.x;setCell(f.x,f.y,0);destroyed.push(i);for(let n=0;n<13;n++)debris.push({x:(f.x+.5)*T,y:(f.y+.5)*T,dx:(Math.random()-.5)*130,dy:(Math.random()-.5)*130,life:.65,color:n%2?'#a49e8d':'#746e63'})}charges--;hud();thrust={dx:f.dx,dy:f.dy,remaining:rock?25:12};save()}
+function thrustUpdate(dt){if(!thrust)return;let d=Math.min(thrust.remaining,270*dt),nx=player.x+thrust.dx*d,ny=player.y+thrust.dy*d;if(blocked(nx,ny)){thrust=null;return}player.x=nx;player.y=ny;player.walk+=dt*18;player.moving=true;thrust.remaining-=d;if(thrust.remaining<=0)thrust=null}
+function px(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+function fixed(x,y){let n=Math.sin(x*127.1+y*311.7+seed*.017)*43758.5453;return n-Math.floor(n)}
+function floor(x,y,sx,sy){px(sx,sy,16,16,fixed(x,y)>.5?'#d5d08b':'#cec77c');px(sx+3,sy+5,2,2,'#aaa968');px(sx+11,sy+11,2,2,'#b3b66d')}
+function wall(x,y,sx,sy){if(cell(x,y)===2){px(sx,sy,16,16,'#625e59');px(sx+2,sy+2,12,10,'#99958b');px(sx+4,sy+4,4,3,'#c5c1b1');px(sx+9,sy+7,4,4,'#77766e');px(sx+3,sy+12,11,2,'#4d514a')}else{px(sx,sy,16,16,'#285e3a');px(sx+1,sy+2,14,11,'#39824a');px(sx+2,sy+3,5,5,'#65a850');px(sx+9,sy+3,5,4,'#60a64f');px(sx+5,sy+9,4,3,'#4a994b');px(sx+11,sy+10,3,3,'#2d693d');px(sx,sy+14,16,2,'#214e32');px(sx,sy,16,1,'#78b65c')}}
+function world(){px(0,0,W,H,'#56b8ce');for(let y=0;y<H;y+=32)for(let x=0;x<W;x+=48){px(x+7,y+9,6,1,'#8bdce0');px(x+12,y+12,5,1,'#8bdce0')}
+ let l=Math.max(0,Math.floor(camera.x/T)),t=Math.max(0,Math.floor(camera.y/T)),r=Math.min(cols,Math.ceil((camera.x+W)/T)+1),b=Math.min(rows,Math.ceil((camera.y+H)/T)+1);
+ for(let y=t;y<b;y++)for(let x=l;x<r;x++){let sx=x*T-camera.x,sy=y*T-camera.y;if(cell(x,y)===0)floor(x,y,sx,sy);else wall(x,y,sx,sy)}
+ let gx=(goal.x+.5)*T,gy=(goal.y+.5)*T;if(Math.hypot(player.x-gx,player.y-gy)<76){let sx=goal.x*T-camera.x,sy=goal.y*T-camera.y;px(sx+3,sy+3,10,13,'#855b39');px(sx+5,sy+5,6,10,'#397d54');px(sx+6,sy+7,2,2,'#fff2a0');if(Math.sin(elapsed*5)>0)px(sx+6,sy-3,4,3,'#ffe98c')}}
+function duck(){let p=skins.find(o=>o.id===skin)||skins[0],x=Math.round(player.x-camera.x),y=Math.round(player.y-camera.y),idle=!player.moving,bob=idle?Math.round(Math.sin(elapsed*2)*.7):Math.round(Math.sin(player.walk)*1.2),blink=idle&&elapsed%5>4.7;ctx.save();ctx.translate(x,y+bob);
+ px(-7,6,14,3,'#478a8a');let step=player.moving&&Math.sin(player.walk)>0?1:0;px(-6,5+step,4,3,'#ed842e');px(2,6-step,4,3,'#ed842e');let breath=idle?Math.round(Math.sin(elapsed*2)*.4):0;
+ px(-7,-4+breath,14,9,p.s);px(-5,-6+breath,11,8,p.c);px(-4,-6+breath,7,2,p.l);
+ let wing=player.moving?(Math.sin(player.walk*1.5)>0?2:0):(idle&&Math.sin(elapsed*2.4)>.92?1:0);px(-3,-2-wing+breath,7,4,p.l);
+ if(player.dir==='left'){px(4,-3,4,3,p.s);px(-9,-2,4,4,p.c);px(-8,-2-wing,4,3,p.l)}else if(player.dir==='right'){px(-8,-3,4,3,p.s);px(6,-2,4,4,p.c);px(4,-2-wing,4,3,p.l)}else{px(-8,-1,3,4,p.s);px(5,-1,3,4,p.s);px(-4,-10,8,5,p.c)}
+ let hx=player.dir==='left'?-5:player.dir==='right'?5:0,hy=(player.dir==='up'?-12:player.dir==='down'?1:-10)+(idle?Math.round(Math.sin(elapsed*2)*.5):0);px(hx-4,hy-3,8,7,p.c);px(hx-3,hy-4,6,2,p.l);
+ if(player.dir==='left'){px(hx-7,hy,3,2,'#ef8c30');px(hx-5,hy-2,2,blink?1:2,'#263c37')}else if(player.dir==='right'){px(hx+4,hy,4,2,'#ef8c30');px(hx+2,hy-2,2,blink?1:2,'#263c37')}else if(player.dir==='down'){px(-3,hy-2,2,2,'#263c37');px(2,hy-2,2,2,'#263c37');px(-2,hy+3,4,2,'#ef8c30')}else{px(-2,hy-3,2,2,p.s);px(2,hy-3,2,2,p.s)}
+ if(hat==='cap'){px(hx-5,hy-6,10,3,'#d64f40');px(hx-3,hy-8,7,3,'#ed7951')}if(hat==='flower'){px(hx+2,hy-8,3,3,'#f48ab7');px(hx+5,hy-5,3,3,'#f48ab7');px(hx+1,hy-5,3,3,'#ffdf77')}if(hat==='crown'){px(hx-5,hy-7,11,3,'#dfa92d');px(hx-4,hy-10,3,4,'#f8d84e');px(hx,hy-11,3,5,'#fff18e');px(hx+3,hy-10,3,4,'#f8d84e')}if(hat==='wizard'){px(hx-5,hy-7,11,3,'#594c9e');px(hx-4,hy-10,9,3,'#8674ca');px(hx-2,hy-13,6,4,'#594c9e');px(hx,hy-15,3,3,'#fff18e')}if(hat==='halo'){px(hx-5,hy-9,11,2,'#fff8a4');px(hx-4,hy-10,9,1,'#fff')}if(hat==='explorer'){px(hx-5,hy-7,11,4,'#a46d39');px(hx-4,hy-10,9,4,'#bf884b')}
+ ctx.restore()}
+function effects(){let tc={bubbles:'#a9f5ef',stars:'#fff0a1',rainbow:'#ffb3a7',fire:'#ff9c55',cosmic:'#c9b5ff'}[trail]||'#fff';particles.forEach(p=>px(p.x-camera.x,p.y-camera.y,4,4,tc));debris.forEach(d=>px(d.x-camera.x,d.y-camera.y,3,3,d.color));if(thrust){let x=player.x-camera.x,y=player.y-camera.y;px(x-thrust.dx*12-3,y-thrust.dy*12-3,7,7,'#fff1a0');px(x-thrust.dx*20,y-thrust.dy*20,4,4,'#f8a55e')}}
+function overlay(title,sub,btn){ctx.fillStyle='rgba(20,48,52,.72)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#9b7544';ctx.fillRect(55,105,370,112);ctx.fillStyle='#fff4ce';ctx.fillRect(59,101,362,112);ctx.fillStyle='#fffbea';ctx.fillRect(65,107,350,99);ctx.textAlign='center';ctx.font='bold 25px monospace';ctx.fillStyle='#32694b';ctx.fillText(title,240,143);ctx.font='13px monospace';ctx.fillStyle='#52614b';ctx.fillText(sub.slice(0,48),240,167);ctx.fillStyle='#ad7d39';ctx.fillRect(145,179,190,25);ctx.fillStyle='#ffe0a1';ctx.fillRect(148,179,184,22);ctx.font='bold 12px monospace';ctx.fillStyle='#594123';ctx.fillText(btn,240,195)}
+function draw(){world();effects();if(['playing','complete','paused'].includes(phase))duck();if(phase==='title')overlay('DUCK ESCAPE!','Infinite randomly generated mazes','START GAME');if(phase==='complete')overlay('MAZE CLEARED!','Streak '+streak+' · '+newUnlocks+' new rewards','NEXT MAZE');if(phase==='paused')overlay('PAUSED','Press P to resume','RESUME')}
+function save(){try{localStorage.setItem(SAVE,JSON.stringify({v:1,level,streak,seed,x:player.x,y:player.y,dir:player.dir,skin,hat,trail,charges,destroyed,phase:phase==='title'?'playing':phase}));$('autosave').textContent='💾 Autosave enabled';saveStatus('✓ Autosaved in this browser');return true}catch(e){$('autosave').textContent='⚠ Export a backup';saveStatus('Browser storage unavailable. Export a backup.');return false}}
+function restore(d){if(!d||d.v!==1||!Number.isSafeInteger(d.level)||d.level<1||d.level>100000)throw Error('Invalid save');level=d.level;streak=clamp(Number(d.streak)||0,0,100000);seed=(Number(d.seed)>>>0)||1;skin=skins.some(o=>o.id===d.skin&&o.at<=streak)?d.skin:'yellow';hat=hats.some(o=>o.id===d.hat&&o.at<=streak)?d.hat:'none';trail=trails.some(o=>o.id===d.trail&&o.at<=streak)?d.trail:'none';destroyed=Array.isArray(d.destroyed)?d.destroyed.filter(Number.isInteger):[];generate();player.x=clamp(Number(d.x)||24,20,cols*T-20);player.y=clamp(Number(d.y)||24,20,rows*T-20);if(blocked(player.x,player.y)){player.x=24;player.y=24}player.dir=['up','down','left','right'].includes(d.dir)?d.dir:'right';charges=clamp(Number(d.charges),0,3);phase=['playing','complete','paused'].includes(d.phase)?d.phase:'playing';hud();cosmetics()}
+function start(){level=1;streak=0;seed=(Math.random()*4294967295)>>>0||1;skin='yellow';hat='none';trail='none';destroyed=[];newUnlocks=0;generate();phase='playing';hud();cosmetics();save();canvas.focus()}
+function nextMaze(){level++;seed=(Math.random()*4294967295)>>>0||1;destroyed=[];generate();phase='playing';hud();save()}
+function cleared(){let before=[...skins,...hats,...trails].filter(o=>o.at<=streak).length;streak++;newUnlocks=[...skins,...hats,...trails].filter(o=>o.at<=streak).length-before;phase='complete';player.moving=false;hud();cosmetics();save()}
+function exportSave(){save();let raw=localStorage.getItem(SAVE)||JSON.stringify({v:1,level,streak,seed,x:player.x,y:player.y,dir:player.dir,skin,hat,trail,charges,destroyed,phase});let blob=new Blob([raw],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ducks-pond-escape-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);saveStatus('Backup exported. Keep the JSON file safe.')}
+$('export').addEventListener('click',exportSave);$('import').addEventListener('click',()=>$('save-file').click());
+$('save-file').addEventListener('change',async e=>{let f=e.target.files&&e.target.files[0];if(!f)return;try{restore(JSON.parse(await f.text()));save();saveStatus('✓ Backup imported')}catch(err){saveStatus('That backup could not be loaded')}e.target.value=''});
+$('reset').addEventListener('click',()=>{if(confirm('Reset all maze progress and cosmetics?')){localStorage.removeItem(SAVE);start()}});
+function setKey(k,v){keys[k]=v}
+rootControls();function rootControls(){document.querySelectorAll('#game + .custom [data-dir]').forEach(()=>{});document.querySelectorAll('.move[data-dir]').forEach(b=>{let k=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();setKey(k,true);b.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>setKey(k,false)))})}
+$('thrust').addEventListener('pointerdown',e=>{e.preventDefault();thrustNow()});
+let keyMap={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();k=keyMap[k]||k;if(['w','a','s','d','e','p'].includes(k)){e.preventDefault();if(k==='e'){if(!e.repeat)thrustNow();return}if(k==='p'&&!e.repeat){if(phase==='playing'){phase='paused';save()}else if(phase==='paused')phase='playing';return}setKey(k,true)}});
+window.addEventListener('keyup',e=>{let k=e.key.toLowerCase();setKey(keyMap[k]||k,false)});window.addEventListener('blur',()=>{keys=Object.create(null);player.moving=false});
+canvas.addEventListener('click',e=>{let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;if(x>140&&x<340&&y>175&&y<210){if(phase==='title')start();else if(phase==='complete')nextMaze();else if(phase==='paused')phase='playing'}});
+function update(dt){elapsed+=dt;if(phase!=='playing')return;let dx=(keys.d?1:0)-(keys.a?1:0),dy=(keys.s?1:0)-(keys.w?1:0);if(dx&&dy){dx*=.7071;dy*=.7071}if(thrust)thrustUpdate(dt);else move(dx,dy,dt);camera.x=clamp(player.x-W/2,0,Math.max(0,cols*T-W));camera.y=clamp(player.y-H/2,0,Math.max(0,rows*T-H));if(trail!=='none'&&player.moving&&Math.random()<.3)particles.push({x:player.x,y:player.y+5,life:.6});particles.forEach(p=>p.life-=dt);particles=particles.filter(p=>p.life>0);debris.forEach(d=>{d.x+=d.dx*dt;d.y+=d.dy*dt;d.life-=dt;d.dy+=100*dt});debris=debris.filter(d=>d.life>0);if(Math.hypot(player.x-(goal.x+.5)*T,player.y-(goal.y+.5)*T)<8){cleared();return}saveClock+=dt;if(saveClock>.7){saveClock=0;save()}}
+function frame(t){let dt=Math.min((t-last)/1000||0,.04);last=t;update(dt);draw();requestAnimationFrame(frame)}
+try{let raw=localStorage.getItem(SAVE);if(raw){restore(JSON.parse(raw));saveStatus('✓ Saved progress restored')}else{generate();cosmetics()}}catch(e){generate();cosmetics();saveStatus('Autosave unavailable. Export backups regularly.')}
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
+requestAnimationFrame(frame);
+})();
+</script>
+</body></html>
